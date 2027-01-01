@@ -14,6 +14,7 @@ The compiler reads every target from `TARGET_PROFILES` in
 | `linux-arm64` | `aarch64-unknown-linux-gnu` | `exe`, `cdylib`, `staticlib`, `dylib`, `ir` | Release CI (cross-built, QEMU-smoked) |
 | *(triple only)* | `x86_64-unknown-linux-musl` | `exe`, `staticlib`, `ir` | Cross-compile (needs `musl-dev` or `BLOOD_MUSL_SYSROOT`) |
 | *(triple only)* | `aarch64-unknown-linux-musl` | `exe`, `staticlib`, `ir` | Cross-compile (needs `musl-dev` or `BLOOD_MUSL_SYSROOT`) |
+| `linux-armv7` | `armv7-unknown-linux-musleabihf` | `exe`, `ir` | Cross-compile (needs `BLOOD_MUSL_SYSROOT`); see [limits](#32-bit-arm) |
 | `windows-x64` | `x86_64-pc-windows-msvc` | `exe`, `cdylib`, `dylib`, `ir` | Experimental; tested in CI (`windows.yml`) |
 | `windows-arm64` | `aarch64-pc-windows-msvc` | `exe`, `cdylib`, `dylib`, `ir` | Experimental, cross-compile only (ABI checks only) |
 | `wasm32-unknown` | `wasm32-unknown-unknown` | `exe`, `cdylib`, `ir` | Tested in CI (`ui-preview`); needs `wasm-ld` |
@@ -35,6 +36,17 @@ The compiler reads every target from `TARGET_PROFILES` in
 - **Linux triples:** Vendor tokens from `clang -dumpmachine`, `amd64`, and `arm64` are accepted.
 - **Apple triples:** Omitted or newer versions normalize to the floor (macOS 15.0 / `darwin24`); lower `macos`/`macosx`, `darwin<N>` and Apple app versions are refused. Override macOS with `MACOSX_DEPLOYMENT_TARGET` ([defaults](blood-defaults.md#macos-version)). `arm64_32`, `arm64e` and 32-bit Apple targets are unsupported.
 - **Android triples:** `android` defaults to API 28; `android<N>` is accepted for `N >= 28`. Set `ANDROID_NDK_HOME`, `ANDROID_HOME` or `BLOOD_CC` to build.
+
+## 32-bit ARM
+
+`linux-armv7` is hard float, static and musl only, for Cortex-A8 and newer. Link with `ld.lld`, and
+give `BLOOD_MUSL_SYSROOT` GCC's `crtbeginT.o`, `crtend.o`, `libgcc.a` and `libgcc_eh.a` in
+`usr/lib`. Not supported yet:
+
+- C records passed or returned by value are refused.
+- No crash backtraces.
+- `std`'s signal handlers lose their `sigaction` flags, and `sendmsg` with two buffers
+  (`std.os.send_vectored2`) passes a 64-bit `msghdr`.
 
 ## Notes
 
