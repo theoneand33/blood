@@ -533,6 +533,10 @@ pub fn push_runtime_op(mut out: str, mut fe: FnEmitter, c: FnCtx, m: BirModule, 
             } else {
                 push_c_decls(mut fe.traps.sites, ["syscall"], c.target)
                 let nr = if c.target is LlvmTarget.Aarch64Linux | LlvmTarget.Aarch64Android { "98" } else { "202" }
+                if target_ptr_width(c.target) is PtrWidth.B32 {
+                    push_futex32(mut out, fe, n, park_op, a, expected)?
+                    return
+                }
                 match park_op {
                     ParkOp.Wait => {
                         let er = expected ?? fail BodyGap { reason: "park wait missing expected" }
@@ -546,6 +550,17 @@ pub fn push_runtime_op(mut out: str, mut fe: FnEmitter, c: FnCtx, m: BirModule, 
         BirOp.Fork { step } => push_fork_op(mut out, mut fe, c, m, mut memo, step)?
         _ => fail BodyGap { reason: "runtime primitive emitter received a foreign op" }
     }
+}
+
+/// A 32-bit ARM park: `syscall` takes C `long` words, so the address and every operand are `i32`.
+/// `SYS_futex` is 240 there; the wait passes no timeout, so its 32-bit `timespec` never matters.
+priv fn push_futex32(mut out: str, fe: FnEmitter, n: u64, op: ParkOp, addr: str, expected: Option<u32>) fails { BodyGap } {
+    let (code, word): (str, str) = match op {
+        ParkOp.Wait => ("128", reg_ssa(fe, expected ?? fail BodyGap { reason: "park wait missing expected" }))
+        ParkOp.WakeOne => ("129", "1")
+        ParkOp.WakeAll => ("129", "2147483647")
+    }
+    emit_ir3(mut out, fe, "  %pka_~n = trunc i64 ~0 to i32\n  %pkr_~n = call i32 (i32, ...) @syscall(i32 240, i32 %pka_~n, i32 ~1, i32 ~2, i32 0, i32 0, i32 0)\n", n, addr, code, word)
 }
 
 priv fn fork_payload_ptr(mut out: str, fe: FnEmitter, n: u64, cell: u32) -> str {
@@ -678,6 +693,7 @@ priv fn volatile_width_ok(arch: TargetArch, w: AtomWidth) -> bool {
         .U8 | .U16 | .U32 => true
         .U64 => match arch {
             .Aarch64 | .X86_64 | .Wasm32 => true
+            .Armv7 => false
         }
     }
 }

@@ -202,6 +202,7 @@ pub enum LlvmTarget {
     Aarch64Watchos,
     Aarch64WatchosSimulator,
     Aarch64Android,
+    Armv7Linux,
 }
 
 /// The instruction set a target's emitted code runs on.
@@ -210,14 +211,16 @@ pub enum TargetArch {
     Aarch64,
     X86_64,
     Wasm32,
+    Armv7,
 }
 
-/// The canonical LLVM architecture token (`aarch64`, `x86_64`, `wasm32`).
+/// The canonical LLVM architecture token (`aarch64`, `x86_64`, `wasm32`, `armv7`).
 pub fn TargetArch.llvm_name(a: TargetArch) -> str {
     match a {
         TargetArch.Aarch64 => "aarch64",
         TargetArch.X86_64 => "x86_64",
         TargetArch.Wasm32 => "wasm32",
+        TargetArch.Armv7 => "armv7",
     }
 }
 
@@ -333,7 +336,7 @@ pub struct TargetProfile {
 }
 
 /// All eighteen machine profiles in canonical order, projected from [[TargetSpec.profile]].
-pub const TARGET_PROFILES: [TargetProfile; 18] = [
+pub const TARGET_PROFILES: [TargetProfile; 19] = [
     target_profile(.Aarch64MacOs), target_profile(.X86_64MacOs),
     target_profile(.X86_64Linux), target_profile(.Aarch64Linux),
     target_profile(.X86_64Windows), target_profile(.Aarch64Windows),
@@ -343,6 +346,7 @@ pub const TARGET_PROFILES: [TargetProfile; 18] = [
     target_profile(.Aarch64TvosSimulator), target_profile(.Aarch64Xros),
     target_profile(.Aarch64XrosSimulator), target_profile(.Aarch64Watchos),
     target_profile(.Aarch64WatchosSimulator), target_profile(.Aarch64Android),
+    target_profile(.Armv7Linux),
 ]
 
 /// The `TargetProfile` for `t`, projected via [[TargetSpec.profile]] with zero heap allocation.
@@ -372,6 +376,7 @@ priv fn target_names(t: LlvmTarget) -> (str, str) {
         LlvmTarget.Aarch64WatchosSimulator =>
             ("watchos-sim-arm64", "arm64-apple-watchos10.4-simulator"),
         LlvmTarget.Aarch64Android => ("android-arm64", "aarch64-unknown-linux-android28"),
+        LlvmTarget.Armv7Linux => ("linux-armv7", "armv7-unknown-linux-musleabihf"),
     }
 }
 
@@ -560,7 +565,8 @@ pub enum DarwinTarget { MacOs(NativeArch), App(AppleApp) }
 pub enum WasmEnv { Freestanding, WasiP1 }
 
 /// Closed, valid-by-construction compilation target.
-/// Exact cardinality: 2 macOS + 9 Apple app + 4 Linux + 2 Windows + 1 Android + 2 Wasm32 = 20.
+/// Exact cardinality: 2 macOS + 9 Apple app + 5 Linux + 2 Windows + 1 Android + 2 Wasm32 = 21.
+/// 32-bit ARM Linux is hard float and static musl only, so it has no `LinuxLibc` choice.
 @derive(std.Eq, std.Ord, std.Show, bind.Pack, Copy)
 pub enum TargetSpec {
     Darwin(DarwinTarget),
@@ -568,6 +574,7 @@ pub enum TargetSpec {
     Windows(NativeArch),
     Android,
     Wasm32(WasmEnv),
+    LinuxArmv7,
 }
 
 impl std.Hash for TargetSpec {
@@ -610,6 +617,7 @@ pub fn TargetSpec.from_llvm(t: LlvmTarget) -> TargetSpec {
         .Aarch64Watchos => TargetSpec.apple_app(.WatchOs(.Device)),
         .Aarch64WatchosSimulator => TargetSpec.apple_app(.WatchOs(.Simulator)),
         .Aarch64Android => .Android,
+        .Armv7Linux => .LinuxArmv7,
     }
 }
 
@@ -634,6 +642,7 @@ pub fn TargetSpec.llvm_target(s: TargetSpec) -> LlvmTarget {
         .Android => .Aarch64Android,
         .Wasm32(.Freestanding) => .Wasm32Unknown,
         .Wasm32(.WasiP1) => .Wasm32Wasi,
+        .LinuxArmv7 => .Armv7Linux,
     }
 }
 
@@ -646,6 +655,7 @@ pub fn TargetSpec.arch(s: TargetSpec) -> TargetArch {
         },
         .Darwin(.App) | .Android => .Aarch64,
         .Wasm32 => .Wasm32,
+        .LinuxArmv7 => .Armv7,
     }
 }
 
@@ -653,7 +663,7 @@ pub fn TargetSpec.arch(s: TargetSpec) -> TargetArch {
 pub fn TargetSpec.obj_format(s: TargetSpec) -> ObjFormat {
     match s {
         .Darwin => .MachO,
-        .Linux | .Android => .Elf,
+        .Linux | .Android | .LinuxArmv7 => .Elf,
         .Windows => .Coff,
         .Wasm32 => .Wasm,
     }
@@ -663,7 +673,7 @@ pub fn TargetSpec.obj_format(s: TargetSpec) -> ObjFormat {
 priv fn TargetSpec.errno(s: TargetSpec) -> ErrnoKind {
     match s {
         .Darwin => .DarwinError,
-        .Linux => .GlibcLocation,
+        .Linux | .LinuxArmv7 => .GlibcLocation,
         .Windows => .MsvcErrno,
         .Android => .BionicErrno,
         .Wasm32(.WasiP1) => .WasiWeakLocation,
@@ -676,7 +686,7 @@ pub fn TargetSpec.env(s: TargetSpec) -> ParsedEnv {
     match s {
         .Darwin => .Darwin,
         .Linux { libc: .Gnu, .. } => .Gnu,
-        .Linux { libc: .Musl, .. } => .Musl,
+        .Linux { libc: .Musl, .. } | .LinuxArmv7 => .Musl,
         .Windows => .Msvc,
         .Android => .Android,
         .Wasm32 => .Wasm,
@@ -696,6 +706,7 @@ pub fn TargetSpec.default_cpu_flag(s: TargetSpec) -> Option<str> {
         .Windows(.Aarch64) => .Some("-march=armv8-a+lse+crypto"),
         .Android => .None,
         .Wasm32 => .Some("-msimd128"),
+        .LinuxArmv7 => .Some("-mcpu=cortex-a8"),
     }
 }
 
@@ -717,7 +728,7 @@ priv fn apple_app_os(app: AppleApp) -> TargetOsKind {
 /// The `TargetProfile` for `s`, projected directly with zero heap allocation.
 pub fn TargetSpec.profile(s: TargetSpec) -> TargetProfile {
     let arch = s.arch()
-    let ptr_width: PtrWidth = match arch { .Aarch64 | .X86_64 => .B64, .Wasm32 => .B32 }
+    let ptr_width: PtrWidth = match arch { .Aarch64 | .X86_64 => .B64, .Wasm32 | .Armv7 => .B32 }
     let (os, c_abi, c_narrow_int_ext, c_bool_ext, weak_strategy, blame_section): (
         TargetOsKind, CAbi, CNarrowIntExt, CBoolExt, WeakStrategy, BlameSection,
     ) = match s {
@@ -741,6 +752,8 @@ pub fn TargetSpec.profile(s: TargetSpec) -> TargetProfile {
             (.Unknown, .Wasm32, .SignZeroExt, .ZeroExt, .WasmWeak, .Omitted),
         .Wasm32(.WasiP1) =>
             (.Wasi, .Wasm32, .SignZeroExt, .ZeroExt, .WasmWeak, .DotBloodBlame),
+        .LinuxArmv7 =>
+            (.Linux, .Aapcs32, .SignZeroExt, .ZeroExt, .ElfComdat, .DotBloodBlame),
     }
     TargetProfile {
         target: s.llvm_target(), arch, os, ptr_width, c_abi, c_narrow_int_ext, c_bool_ext,
@@ -754,7 +767,7 @@ pub fn TargetSpec.triple(s: TargetSpec) -> str {
     match s {
         .Linux { arch: .X86_64, libc: .Musl } => "x86_64-unknown-linux-musl",
         .Linux { arch: .Aarch64, libc: .Musl } => "aarch64-unknown-linux-musl",
-        .Linux { libc: .Gnu, .. } | .Darwin | .Windows | .Android | .Wasm32 =>
+        .Linux { libc: .Gnu, .. } | .Darwin | .Windows | .Android | .Wasm32 | .LinuxArmv7 =>
             target_names(s.llvm_target()).1,
     }
 }
@@ -799,6 +812,8 @@ priv fn triple_arch_named(part: str) -> Option<TargetArch> {
         .Some(TargetArch.X86_64)
     } else if part == "wasm32" {
         .Some(TargetArch.Wasm32)
+    } else if part == "armv7" || part == "armv7l" {
+        .Some(TargetArch.Armv7)
     } else {
         .None
     }
@@ -879,8 +894,12 @@ priv fn triple_is_android_env(part: str) -> bool {
     api >= ANDROID_MIN_API
 }
 
+/// The environment token of hard-float musl on 32-bit ARM, whose calling convention plain `musl`
+/// does not name.
+priv const ARMV7_MUSL_ENV: str = "musleabihf"
+
 priv fn triple_env_named(part: str) -> Option<ParsedEnv> {
-    if part == "musl" {
+    if part == "musl" || part == ARMV7_MUSL_ENV {
         .Some(ParsedEnv.Musl)
     } else if part == "gnu" {
         .Some(ParsedEnv.Gnu)
@@ -1047,6 +1066,7 @@ priv fn parse_triple_checked(name: str) -> Result<TargetSpec, AppleTripleRejecti
         .None => triple_default_env(os),
     }
     if !triple_env_matches(os, resolved_env) { return .Err(.Unrecognized) }
+    if (arch is .Armv7) != (parts[n - 1] == ARMV7_MUSL_ENV) { return .Err(.Unrecognized) }
     for p in TARGET_PROFILES {
         if p.arch == arch && p.os == os {
             // An Apple triple may name its OS version. Explicit versions below the canonical floor
@@ -1076,7 +1096,7 @@ priv fn parse_triple_checked(name: str) -> Result<TargetSpec, AppleTripleRejecti
                 }
             }
             let base = TargetSpec.from_llvm(p.target)
-            if resolved_env is .Musl {
+            if resolved_env is .Musl && !(base is .LinuxArmv7) {
                 let .Linux { arch: a, .. } = base else { return .Err(.Unrecognized) }
                 break .Ok(TargetSpec.linux(a, .Musl))
             }

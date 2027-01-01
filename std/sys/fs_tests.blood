@@ -4918,7 +4918,7 @@ test "stat_ctime_wasi decodes words 13 and 14 and ignores Darwin words and wasm3
 }
 
 test "wasi_stat_layout matches wasi-libc byte offsets and masks wasm32 timespec padding" {
-    assert std.mem.size_of<std.sys.CStat>() == 144
+    assert std.mem.size_of<std.sys.CStat>() == 152
     let w: std.sys.StatLayout = std.sys.wasi_stat_layout()
     assert w.dev_mask == 0xffff_ffff_ffff_ffffu64
     assert w.ino_at * 8 == 8

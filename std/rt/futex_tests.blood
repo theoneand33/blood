@@ -34,7 +34,7 @@ test "rt_futex: linux_futex_nr maps known arches and refuses unknown or uncached
     assert linux_futex_nr_from_word(0u64) is Option.None
     assert linux_futex_nr_from_word(1u64) == Option<i64>.Some(202i64)
     assert linux_futex_nr_from_word(2u64) == Option<i64>.Some(98i64)
-    assert linux_futex_nr_from_word(3u64) is Option.None
+    assert linux_futex_nr_from_word(4u64) is Option.None
     assert linux_futex_nr_from_word(0xFFFF_FFFF_FFFF_FFFFu64) is Option.None
 }
 

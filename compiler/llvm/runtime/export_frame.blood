@@ -628,6 +628,11 @@ priv fn write_mutex_unwind(mut out: str, link: str, target: LlvmTarget) {
         }
         .Aarch64Linux | .Aarch64Android => push_futex_syscall_wake_all(mut out, target, "98")
         .X86_64Linux => push_futex_syscall_wake_all(mut out, target, "202")
+        // `syscall` takes 32-bit `long` words there ([[push_futex32]]).
+        .Armv7Linux => {
+            out.push(base_c_decl_line("syscall", PtrWidth.B32))
+            out.push("\ndefine internal void @__blood_futex_wake_all(i64 %a) cold noinline #0 {\nentry:\n  %w = trunc i64 %a to i32\n  %r = call i32 (i32, ...) @syscall(i32 240, i32 %w, i32 129, i32 2147483647, i32 0, i32 0, i32 0)\n  ret void\n}\n\n")
+        }
     }
     let head_w = std.sync.TLS_HELD_MUTEX / 8u64
     let depth_w = std.sync.TLS_EXPORT_DEPTH / 8u64

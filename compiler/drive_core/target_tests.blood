@@ -74,6 +74,7 @@ priv fn target_test_cases() -> Vec<TargetSpecCase> {
             triple: "arm64-apple-watchos10.4-simulator",
         },
         TargetSpecCase { target: ANDROID_ARM64, llvm_target: compiler.LlvmTarget.Aarch64Android, arch: compiler.TargetArch.Aarch64, os: compiler.TargetOsKind.Android, obj_format: compiler.ObjFormat.Elf, env: compiler.ParsedEnv.Android, short: "android-arm64", triple: "aarch64-unknown-linux-android28" },
+        TargetSpecCase { target: LINUX_ARMV7_MUSL, llvm_target: .Armv7Linux, arch: .Armv7, os: .Linux, obj_format: .Elf, env: .Musl, short: "linux-armv7", triple: "armv7-unknown-linux-musleabihf" },
     ]
 }
 
@@ -481,7 +482,7 @@ test "all twenty canonical targets differ in equality, ordering, hash, Show, tri
     assert !(MACOS_ARM64 == MACOS_X64)
 
     let all = target_test_all_canonical()
-    assert all.len() == 20
+    assert all.len() == 21
     for i in 0..all.len() {
         let ti = all[i]
         assert Target.parse(ti.triple())? == ti
@@ -581,10 +582,10 @@ test "refuses x86_64 and wasm32 Apple app device, simulator and Catalyst triples
 }
 
 test "cartesian arch-vendor-os-env matrix accepts only aliases of the twenty canonical targets" {
-    let arches: [str; 3] = ["aarch64", "x86_64", "wasm32"]
+    let arches: [str; 4] = ["aarch64", "x86_64", "wasm32", "armv7"]
     let vendors: [str; 3] = ["apple", "pc", "unknown"]
     let oses: [str; 9] = ["darwin", "linux", "windows", "wasi", "unknown", "ios", "tvos", "xros", "watchos"]
-    let envs: [str; 10] = ["", "gnu", "musl", "msvc", "darwin", "wasm", "simulator", "macabi", "android", "android28"]
+    let envs: [str; 11] = ["", "gnu", "musl", "musleabihf", "msvc", "darwin", "wasm", "simulator", "macabi", "android", "android28"]
     let canonical = target_test_all_canonical()
     let accepted: u64 = 0
     let rejected: u64 = 0
@@ -646,11 +647,20 @@ test "pkg_native_link selects platform-specific manifest sections across targets
     }
 }
 
+test "32-bit ARM Linux accepts only the hard-float musl spelling" {
+    for spell in ["linux-armv7", "armv7-linux-musleabihf", "armv7l-unknown-linux-musleabihf", "armv7-alpine-linux-musleabihf"] {
+        assert Target.parse(spell)? == LINUX_ARMV7_MUSL
+    }
+    for spell in ["armv7-unknown-linux-gnueabihf", "armv7-unknown-linux-musl", "armv7-unknown-linux", "aarch64-unknown-linux-musleabihf", "armv6-unknown-linux-musleabihf"] {
+        assert (try Target.parse(spell)).ok() is .None
+    }
+}
+
 test "supported_target_names and unrecognized_target_message match TARGET_PROFILES" {
     let names = supported_target_names()
     assert names.len() == compiler.TARGET_PROFILES.len()
-    let msg = unrecognized_target_message("linux-armv7")
-    assert msg.starts_with("unrecognized target 'linux-armv7'\nsupported: ")
+    let msg = unrecognized_target_message("linux-armv6")
+    assert msg.starts_with("unrecognized target 'linux-armv6'\nsupported: ")
     for p in compiler.TARGET_PROFILES {
         let sp = p.spelling()
         assert names.contains(sp)

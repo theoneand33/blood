@@ -2472,6 +2472,7 @@ test "live Darwin embedded @export wrappers unwind held mutexes per frame before
         let triple: str = match std.os.host_cpu() {
             std.os.CpuArch.Aarch64 => "aarch64-apple-darwin"
             std.os.CpuArch.X86_64 => "x86_64-apple-darwin"
+            std.os.CpuArch.Armv7 => return
         }
         let lt = target_from_triple(triple) ?? LlvmTarget.Aarch64MacOs
         let dir = std.os.temp_dir("/tmp", "blood-objc-try-live")?

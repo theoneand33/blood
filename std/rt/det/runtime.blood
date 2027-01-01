@@ -738,7 +738,7 @@ pub fn det_worker_run(rec: u64) {
 @c_fn("blood_rt_det_entry")
 pub fn det_worker_entry(rec: u64) -> u64 {
     if rec == 0u64 { return 0u64 }
-    det_worker_run(rec)
+    det_worker_run(rt_c_arg(rec))
     0u64
 }
 

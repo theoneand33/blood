@@ -262,7 +262,7 @@ priv fn guard_read_knobs(env: u64) -> (u64, u64) {
 fn guard_read_knobs_in(env: u64, mode: EnvCase) -> (u64, u64) {
     let ring_key: str = "BLOOD_RT_GUARD_QUARANTINE="
     loop (i: u64 = 0u64, flags: u64 = 0u64, cap: u64 = GUARD_DEFAULT_QUARANTINE) {
-        let entry: u64 = if env == 0u64 { 0u64 } else { rt_load_u64(env, i << 3u64) }
+        let entry: u64 = if env == 0u64 { 0u64 } else { rt_load_ptr_at(env, i) }
         if entry == 0u64 {
             break (flags, cap)
         } else if env_is_case(entry, "BLOOD_RT_GUARD_UNDERFLOW=1", mode) {

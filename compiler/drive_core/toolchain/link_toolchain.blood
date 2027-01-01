@@ -1069,6 +1069,7 @@ priv fn low_line_elf_output_contradicts(after: str, arch: compiler.TargetArch) -
             || after.contains("armelf")
             || after.contains("arm output")
             || (after.contains("i386") && !after.contains("x86-64"))
+        .Armv7 => after.contains("elf64-") || after.contains("x86-64") || after.contains("aarch64")
         .Wasm32 => false
     }
 }

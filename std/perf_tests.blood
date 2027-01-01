@@ -57,6 +57,7 @@ priv fn perf_abi_probe_c() -> str {
         let sys_nr: i64 = match std.os.host_cpu() {
             std.os.CpuArch.X86_64 => SYS_PERF_EVENT_OPEN_X86_64,
             std.os.CpuArch.Aarch64 => SYS_PERF_EVENT_OPEN_AARCH64,
+            std.os.CpuArch.Armv7 => 364,
         };
         abi_row(mut s, "SYS_perf_event_open", sys_nr);
         abi_row(mut s, "sizeof(struct { unsigned long long nr; unsigned long long v[4]; })", std.mem.size_of<PerfGroup>().to_i64());
@@ -965,7 +966,7 @@ test "perf_event_open sampling struct offsets and constants match Linux C header
         provide { std.sys.SystemProcess } { match std.perf.PerfSampler.open(0i32, 997u64, 16u64) { Option.None => (), Option.Some(s) => { std.perf.PerfSampler.close(move s); assert false; } } }
         return
     }
-    let nr: i64 = match std.os.host_cpu() { std.os.CpuArch.X86_64 => SYS_PERF_EVENT_OPEN_X86_64, std.os.CpuArch.Aarch64 => SYS_PERF_EVENT_OPEN_AARCH64 };
+    let nr: i64 = match std.os.host_cpu() { std.os.CpuArch.X86_64 => SYS_PERF_EVENT_OPEN_X86_64, std.os.CpuArch.Aarch64 => SYS_PERF_EVENT_OPEN_AARCH64, std.os.CpuArch.Armv7 => 364 };
     let csrc: str = "#define _GNU_SOURCE\n#include <stddef.h>\n#include <stdint.h>\n#include <poll.h>\n#include <sys/mman.h>\n#include <sys/syscall.h>\n#include <linux/perf_event.h>\n";
     csrc.push("_Static_assert(SYS_perf_event_open == $nr, \"SYS_perf_event_open\");\n");
     csrc.push("_Static_assert(PERF_ATTR_SIZE_VER0 == ${PERF_ATTR_SIZE_VER0}, \"PERF_ATTR_SIZE_VER0\");\n");

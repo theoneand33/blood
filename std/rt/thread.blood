@@ -833,7 +833,8 @@ pub fn thread_worker_run(cb: u64) {
 /// Registered in `compiler.unit_name_is_step_uncounted` and `INTERNAL_EXPORT_HOOKS`.
 @c_fn("blood_rt_thread_entry")
 @cold
-pub fn thread_entry(cb: u64) -> u64 {
+pub fn thread_entry(c_cb: u64) -> u64 {
+    let cb = rt_c_arg(c_cb)
     if cb == 0 { return 0 }
     thread_worker_run(cb)
     0

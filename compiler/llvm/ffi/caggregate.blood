@@ -59,6 +59,7 @@ pub fn c_aggregate_abi_with(m: BirModule, mut memo: EmitMemo, abi: CAbi, def: u3
         CAbi.SysV64 => sysv_agg(m, mut memo.abi, def, tname, l)
         CAbi.Win64 => win64_agg(l)
         CAbi.Wasm32 => wasm32_agg(m, mut memo.abi, def, tname, l, is_struct)
+        CAbi.Aapcs32 => fail BodyGap { reason: "a C record of ${l.size} bytes crosses by value, which 32-bit ARM does not support yet: pass a pointer" }
     }
 }
 

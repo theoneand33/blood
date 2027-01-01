@@ -44,6 +44,8 @@ pub const LINUX_ARM64: Target = Target { spec: compiler.TargetSpec.linux(.Aarch6
 pub const LINUX_X64_MUSL: Target = Target { spec: compiler.TargetSpec.linux(.X86_64, .Musl) }
 /// ARM64 Linux, musl.
 pub const LINUX_ARM64_MUSL: Target = Target { spec: compiler.TargetSpec.linux(.Aarch64, .Musl) }
+/// 32-bit ARM Linux, hard float, static musl.
+pub const LINUX_ARMV7_MUSL: Target = Target { spec: .LinuxArmv7 }
 /// Intel Windows, MSVC.
 pub const WINDOWS_X64: Target = Target { spec: compiler.TargetSpec.windows(.X86_64) }
 /// ARM64 Windows, MSVC.

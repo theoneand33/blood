@@ -44,6 +44,7 @@ pub fn target_c_symbol_alias(t: LlvmTarget, symbol: str) -> Option<str> {
     if t is LlvmTarget.Aarch64Android && symbol == "__errno_location" {
         return Option.Some("__errno")
     }
+    if t is .Armv7Linux { return musl_time64_symbol(symbol) }
     if t is .X86_64MacOs {
         return match symbol {
             "stat" => .Some("stat$$INODE64")
@@ -54,6 +55,29 @@ pub fn target_c_symbol_alias(t: LlvmTarget, symbol: str) -> Option<str> {
         }
     }
     Option.None
+}
+
+/// musl's 64-bit `time_t` entry point for `symbol` on a 32-bit CPU. Its headers redirect the plain
+/// names there, which libc keeps for old binaries built with a 32-bit `time_t`; std's `Timespec` and
+/// `CStat` are the 64-bit shapes. // kaizen:allow-compat
+priv fn musl_time64_symbol(symbol: str) -> Option<str> {
+    match symbol {
+        "clock_gettime" => .Some("__clock_gettime64")
+        "nanosleep" => .Some("__nanosleep_time64")
+        "clock_nanosleep" => .Some("__clock_nanosleep_time64")
+        "localtime_r" => .Some("__localtime64_r")
+        "gmtime_r" => .Some("__gmtime64_r")
+        "stat" => .Some("__stat_time64")
+        "lstat" => .Some("__lstat_time64")
+        "fstat" => .Some("__fstat_time64")
+        "fstatat" => .Some("__fstatat_time64")
+        "futimens" => .Some("__futimens_time64")
+        "utimensat" => .Some("__utimensat_time64")
+        "getrusage" => .Some("__getrusage_time64")
+        "timerfd_settime" => .Some("__timerfd_settime64")
+        "ppoll" => .Some("__ppoll_time64")
+        _ => .None
+    }
 }
 
 /// Whether `symbol` is an x86_64-macOS-only Objective-C struct-return dispatch entry point.

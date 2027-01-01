@@ -3,10 +3,10 @@ namespace blood.drive;
 
 priv fn prof_detect_cpu_for(target_os: u8, cpu: std.os.CpuArch) -> Option<str> {
     if target_os == 1u8 {
-        return Option.Some(match cpu { std.os.CpuArch.Aarch64 => "apple-arm64", std.os.CpuArch.X86_64 => "darwin-x86_64" })
+        return Option.Some(match cpu { std.os.CpuArch.Aarch64 => "apple-arm64", std.os.CpuArch.X86_64 => "darwin-x86_64", std.os.CpuArch.Armv7 => "darwin-armv7" })
     }
     if target_os == 2u8 {
-        return Option.Some(match cpu { std.os.CpuArch.Aarch64 => "windows-arm64", std.os.CpuArch.X86_64 => "windows-x86_64" })
+        return Option.Some(match cpu { std.os.CpuArch.Aarch64 => "windows-arm64", std.os.CpuArch.X86_64 => "windows-x86_64", std.os.CpuArch.Armv7 => "windows-armv7" })
     }
     if target_os == 3u8 { return Option.Some("wasm32") }
     Option.None
@@ -27,7 +27,7 @@ priv fn prof_detect_cpu() -> str needs { std.os.Libc } {
         else if t == "" && vendor != "" { break }
     }
     let sfx = if hyp { "-kvm" } else { "" }
-    if vendor == "amd" && fam == 25 && model >= 16 { "zen4$sfx" } else if vendor == "amd" && fam == 25 { "zen3$sfx" } else if vendor != "" { "${vendor}-f${fam}m${model}$sfx" } else { match std.os.host_cpu() { std.os.CpuArch.X86_64 => "x86_64$sfx", std.os.CpuArch.Aarch64 => "aarch64$sfx" } }
+    if vendor == "amd" && fam == 25 && model >= 16 { "zen4$sfx" } else if vendor == "amd" && fam == 25 { "zen3$sfx" } else if vendor != "" { "${vendor}-f${fam}m${model}$sfx" } else { match std.os.host_cpu() { std.os.CpuArch.X86_64 => "x86_64$sfx", std.os.CpuArch.Aarch64 => "aarch64$sfx", std.os.CpuArch.Armv7 => "armv7$sfx" } }
 }
 
 /// Extracts an optional output checksum from child stdout (`ROW ...`, `ck=`, `checksum=`, or

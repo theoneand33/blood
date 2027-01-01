@@ -271,7 +271,16 @@ priv fn target_elf_machine(t: Target) -> Option<u16> {
         .X86_64 => .Some(binfmt.EM_X86_64)
         .Aarch64 => .Some(binfmt.EM_AARCH64)
         .Wasm32 => .None
+        .Armv7 => .Some(EM_ARM)
     }
+}
+
+/// ELF `e_machine` of 32-bit ARM.
+priv const EM_ARM: u16 = 40
+
+/// The name musl and its distributions give `arch`'s loader (`ld-musl-<name>.so.1`).
+priv fn musl_loader_arch(arch: str) -> str {
+    if arch == compiler.TargetArch.llvm_name(.Armv7) { "armhf" } else { arch.clone() }
 }
 
 priv fn musl_target_elf_machine(t: Target) -> Option<u16> {
@@ -283,11 +292,11 @@ priv fn musl_other_arch_name(arch: str) -> str {
     if arch == "x86_64" { "aarch64" } else { "x86_64" }
 }
 
-/// Whether `hv` (already verified with [[has_elf_magic]]) starts with an ELF64 little-endian
-/// header whose `e_machine` equals `want_machine`.
+/// Whether `hv` (already verified with [[has_elf_magic]]) starts with a little-endian header of
+/// `want_machine`'s class (ELF32 for 32-bit ARM, ELF64 otherwise) whose `e_machine` equals it.
 priv fn elf64_le_machine_matches(hv: [u8], want_machine: u16) -> bool {
     hv.len() >= 64
-        && hv[4] == binfmt.ELF_CLASS64
+        && hv[4] == (if want_machine == EM_ARM { 1 } else { binfmt.ELF_CLASS64 })
         && hv[5] == binfmt.ELF_DATA_2LSB
         && hv[6] == binfmt.ELF_VERSION_CURRENT
         && std.bytes.load_u16_le(hv, 18) == want_machine
@@ -405,12 +414,13 @@ priv fn musl_inspect_canon_lib_dir(
 ) -> MuslDirEvidence needs { std.os.Libc } {
     if musl_canon_path_conflicts_target(canon, base, arch, style) { return .Conflict }
     let other_arch = musl_other_arch_name(arch)
+    let loader_arch = musl_loader_arch(arch)
     if host_path_is_file(join_root_rel_for(canon, "ld-musl-$other_arch.so.1", style)) {
         return .Conflict
     }
     let has_any = false
     let has_loader = false
-    let loader = join_root_rel_for(canon, "ld-musl-$arch.so.1", style)
+    let loader = join_root_rel_for(canon, "ld-musl-$loader_arch.so.1", style)
     if host_path_is_file(loader) {
         if !musl_elf_file_matches(loader, want_machine, .Dyn) { return .Conflict }
         has_any = true

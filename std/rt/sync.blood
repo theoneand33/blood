@@ -7374,7 +7374,8 @@ priv fn pool_worker_recover(slot: u64, ctx_a: u64, step_trap: u8) {
 /// legacy [[BLOCKING_ENTRY_ARG]]) or the rescue thread ([[pool_rescue_main]]). Each ends with
 /// [[pool_thread_exit_hook]], so a budget unit it still owes is released only after it has exited.
 @c_fn("blood_rt_pool_entry") @overflow(trap)
-pub fn pool_thread_entry(arg: u64) -> u64 {
+pub fn pool_thread_entry(c_arg: u64) -> u64 {
+    let arg = rt_c_arg(c_arg)
     defer if std.rt.lockdep_active_tls() { std.rt.lockdep_thread_exit() };
     if arg == BLOCKING_ENTRY_ARG { return blocking_worker_main_on(0, true) }
     if arg >= POOL_MAX_SLOTS {

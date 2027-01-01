@@ -411,6 +411,7 @@ priv fn linux_renameat2_nr() -> i64 fails { std.os.Errno } {
     match std.rt.host_cpu_word() {
         2 => 276,
         1 => 316,
+        3 => 382,
         _ => match std.os.host_arch_raw() {
             .Some(.Aarch64) => {
                 std.rt.set_host_cpu_word(2)
@@ -419,6 +420,10 @@ priv fn linux_renameat2_nr() -> i64 fails { std.os.Errno } {
             .Some(.X86_64) => {
                 std.rt.set_host_cpu_word(1)
                 316
+            },
+            .Some(.Armv7) => {
+                std.rt.set_host_cpu_word(3)
+                382
             },
             .None => fail std.os.Errno { code: std.os.ENOSYS },
         },

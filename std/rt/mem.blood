@@ -1119,6 +1119,20 @@ priv fn rt_load_u8(base: u64, off: u64) -> u8 = @intrinsic("rt_load_u8");
 @overflow(trap)
 priv fn rt_load_u64(base: u64, off: u64) -> u64 = @intrinsic("rt_load_u64");
 
+/// Whether the build target's pointers are 4 bytes; folds to a constant.
+@overflow(trap)
+priv fn rt_ptr32() -> bool { std.mem.size_of<Box<u8>>() == 4u64 }
+
+/// A `void *` argument C passed to a `u64` parameter: 32-bit C sets only the low word.
+@overflow(trap)
+pub fn rt_c_arg(v: u64) -> u64 { if rt_ptr32() { v & 0xFFFF_FFFFu64 } else { v } }
+
+/// The `index`th pointer of a C pointer array such as `argv` or `environ`.
+@overflow(trap)
+priv fn rt_load_ptr_at(vec: u64, index: u64) -> u64 {
+    if rt_ptr32() { str_load_u32(vec, index << 2u64) } else { rt_load_u64(vec, index << 3u64) }
+}
+
 @overflow(trap)
 priv fn rt_store_u8(base: u64, off: u64, val: u8) = @intrinsic("rt_store_u8");
 

@@ -23,6 +23,7 @@ priv fn sd_host_arch() -> str {
     match std.os.host_cpu() {
         std.os.CpuArch.Aarch64 => "arm64",
         std.os.CpuArch.X86_64 => "x86_64",
+        std.os.CpuArch.Armv7 => "armv7",
     }
 }
 

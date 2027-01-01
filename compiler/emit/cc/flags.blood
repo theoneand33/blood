@@ -41,7 +41,7 @@ priv fn emit_cc_cpu_flag_for(target: str, cpu_override: str) -> Option<str> {
         if ov == "" { return spec.default_cpu_flag() }
         return match spec.arch() {
             .X86_64 => .Some("-march=$ov"),
-            .Aarch64 => .Some("-mcpu=$ov"),
+            .Aarch64 | .Armv7 => .Some("-mcpu=$ov"),
             .Wasm32 => .Some("-m$ov"),
         }
     }
@@ -192,7 +192,7 @@ priv fn emit_cc_cpu_flags(target: str, resolved: ResolvedCpu, mut out: Vec<str>)
                     out.push(if is_gen { "-march=x86-64" } else { "-march=$cpu" })
                 }
                 .Aarch64 => out.push(if is_none { "-mcpu=generic" } else { "-mcpu=$cpu" }),
-                .Wasm32 => return,
+                .Wasm32 | .Armv7 => return,
             }
             for feat: str in spec.features {
                 out.push("-Xclang")

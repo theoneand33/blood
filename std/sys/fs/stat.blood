@@ -10,7 +10,8 @@ namespace std;
 @derive(Copy)
 @repr(C)
 pub struct std.sys.CStat {
-    words: [i64; 18],
+    // 32-bit ARM musl's record is the longest: 152 bytes.
+    words: [i64; 19],
 }
 
 /// The `struct stat` field offsets of the build target's kernel, one place: every reader of
@@ -92,6 +93,7 @@ pub fn std.sys.linux_stat_layout(arch: std.os.CpuArch) -> std.sys.StatLayout {
     match arch {
         std.os.CpuArch.X86_64 => std.sys.StatLayout { dev_mask: 0xffffffffffffffffu64, rdev_at: 5, rdev_mask: 0xffffffffffffffffu64, mode_at: 3, mode_shift: 0, nlink_at: 2, nlink_shift: 0, nlink_mask: 0xffffffffffffffffu64, size_at: 6, blocks_at: 8, atime_at: 9, mtime_at: 11, ctime_at: 13, ino_at: 1, uid_at: 3, uid_shift: 32, gid_at: 4, gid_shift: 0, flags_at: 0, flags_shift: 0, birth_at: Option.None },
         std.os.CpuArch.Aarch64 => std.sys.StatLayout { dev_mask: 0xffffffffffffffffu64, rdev_at: 4, rdev_mask: 0xffffffffffffffffu64, mode_at: 2, mode_shift: 0, nlink_at: 2, nlink_shift: 32, nlink_mask: 0xffffffffu64, size_at: 6, blocks_at: 8, atime_at: 9, mtime_at: 11, ctime_at: 13, ino_at: 1, uid_at: 3, uid_shift: 0, gid_at: 3, gid_shift: 32, flags_at: 0, flags_shift: 0, birth_at: Option.None },
+        std.os.CpuArch.Armv7 => std.sys.StatLayout { dev_mask: 0xffffffffffffffffu64, rdev_at: 4, rdev_mask: 0xffffffffffffffffu64, mode_at: 2, mode_shift: 0, nlink_at: 2, nlink_shift: 32, nlink_mask: 0xffffffffu64, size_at: 6, blocks_at: 8, atime_at: 13, mtime_at: 15, ctime_at: 17, ino_at: 12, uid_at: 3, uid_shift: 0, gid_at: 3, gid_shift: 32, flags_at: 0, flags_shift: 0, birth_at: Option.None },
     }
 }
 
@@ -153,7 +155,7 @@ pub fn std.os.lstat(path: str) -> std.sys.CStat needs { std.os.Libc } fails { st
 }
 
 pub fn std.sys.zero_stat() -> std.sys.CStat {
-    std.sys.CStat { words: [0; 18] }
+    std.sys.CStat { words: [0; 19] }
 }
 
 /// The `st_mode` of `st`: a `u16` at byte 4 on Darwin/Windows, a `u32` at byte 24 on x86_64 Linux
@@ -177,13 +179,13 @@ pub fn std.sys.stat_size(st: std.sys.CStat) -> i64 {
 /// A `CStat` with only `st_mode` and `st_size` set, at the build target's offsets: what a fake
 /// `fstat` reports.
 pub fn std.sys.stat_of(mode: u16, size: i64) -> std.sys.CStat {
-    let words: [i64; 18] = [0; 18];
+    let words: [i64; 19] = [0; 19];
     std.sys.put_stat(mut words, mode.to_u64().to_i64(), size);
     std.sys.CStat { words: words }
 }
 
 /// Writes `mode` and `size` into `words` at the build target's `struct stat` offsets.
-pub fn std.sys.put_stat(mut words: [i64; 18], mode: i64, size: i64) {
+pub fn std.sys.put_stat(mut words: [i64; 19], mode: i64, size: i64) {
     let n: std.sys.StatLayout = std.sys.stat_layout();
     words[n.mode_at] = mode << n.mode_shift;
     words[n.size_at] = size;

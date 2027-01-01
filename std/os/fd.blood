@@ -89,7 +89,7 @@ pub const std.os.SEEK_END: i32 = 2;
 /// One Linux directory read, including on glibc versions without a `getdents64` wrapper.
 pub fn std.os.getdents64(fd: i32, mut buf: [u8]) -> i64 needs { std.os.FdAtSys } fails { std.os.Errno } {
     if !std.os.linux() { fail std.os.Errno { code: std.os.ENOSYS } }
-    let nr: i64 = match std.os.host_cpu() { std.os.CpuArch.Aarch64 => 61, std.os.CpuArch.X86_64 => 217 }
+    let nr: i64 = match std.os.host_cpu() { std.os.CpuArch.Aarch64 => 61, std.os.CpuArch.X86_64 | std.os.CpuArch.Armv7 => 217 }
     let raw_count = buf.len()
     if raw_count == 0 { fail std.os.Errno { code: std.os.EINVAL } }
     // Linux getdents64 takes an unsigned int count; clamp to INT_MAX like glibc so a >= 4 GiB slice never truncates to 0.

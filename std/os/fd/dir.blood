@@ -9,7 +9,7 @@ pub fn std.os.o_nofollow_for(is_linux: bool, arch: std.os.CpuArch) -> i32 {
         256
     } else {
         match arch {
-            std.os.CpuArch.Aarch64 => 32768,
+            std.os.CpuArch.Aarch64 | std.os.CpuArch.Armv7 => 32768,
             std.os.CpuArch.X86_64 => 131072,
         }
     }
@@ -28,7 +28,7 @@ pub fn std.os.o_directory_for(is_linux: bool, arch: std.os.CpuArch) -> i32 {
         1048576
     } else {
         match arch {
-            std.os.CpuArch.Aarch64 => 16384,
+            std.os.CpuArch.Aarch64 | std.os.CpuArch.Armv7 => 16384,
             std.os.CpuArch.X86_64 => 65536,
         }
     }

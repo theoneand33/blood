@@ -41,9 +41,22 @@ priv fn target_uses_mmap_arena(target: LlvmTarget) -> bool {
     target_os_tag(target) == 0u8
 }
 
+/// IR statements mapping `%ab_tot` (`i64`) bytes, already bounded for `target`, as `%ab_raw_i`: an
+/// `i64` address, or every bit set when the host refuses.
+priv fn arena_block_map_ir(target: LlvmTarget) -> str {
+    let flags = "i32 ${ARENA_MMAP_PROT_RW}, i32 ${ARENA_MMAP_FLAGS_LINUX}, i32 -1, i64 0"
+    if target_ptr_width(target) is .B32 {
+        "  %ab_tot32 = trunc i64 %ab_tot to i32\n  %ab_raw_p = call ptr @mmap(ptr null, i32 %ab_tot32, $flags)\n  %ab_raw_w = ptrtoint ptr %ab_raw_p to i32\n  %ab_raw_z = zext i32 %ab_raw_w to i64\n  %ab_raw_f = icmp eq i32 %ab_raw_w, -1\n  %ab_raw_i = select i1 %ab_raw_f, i64 -1, i64 %ab_raw_z\n"
+    } else {
+        "  %ab_raw_i = call i64 @mmap(i64 0, i64 %ab_tot, $flags)\n"
+    }
+}
+
 /// IR statements freeing a non-null per-thread arena block `ptr_reg` on `target`.
 pub fn arena_block_free_ir(ptr_reg: str, target: LlvmTarget) -> str {
-    if target_uses_mmap_arena(target) {
+    if target_uses_mmap_arena(target) && target_ptr_width(target) is .B32 {
+        "  %abf_raw = getelementptr inbounds i8, ptr ${ptr_reg}, i32 -${ARENA_MMAP_HDR_BYTES}\n  %abf_tot = load i64, ptr %abf_raw, align 8\n  %abf_tot32 = trunc i64 %abf_tot to i32\n  %abf_um = call i32 @munmap(ptr %abf_raw, i32 %abf_tot32)\n"
+    } else if target_uses_mmap_arena(target) {
         "  %abf_raw = getelementptr inbounds i8, ptr ${ptr_reg}, i64 -${ARENA_MMAP_HDR_BYTES}\n  %abf_tot = load i64, ptr %abf_raw, align 8\n  %abf_raw_i = ptrtoint ptr %abf_raw to i64\n  %abf_um = call i32 @munmap(i64 %abf_raw_i, i64 %abf_tot)\n"
     } else {
         let free_fn: str = if target_is_windows(target) { "@_aligned_free" } else { "@free" }

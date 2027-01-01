@@ -28,7 +28,8 @@ priv shareable extern service LinuxSigPthreadSym {
 /// atomics on `RtRoot[ROOT_SIGNALS_TABLE]` and the raw futex lock (zero Blood heap allocations).
 @c_fn("blood_sys_linux_sig_tls_dtor")
 @overflow(wrap)
-priv fn linux_sig_tls_dtor(val: u64) {
+priv fn linux_sig_tls_dtor(c_val: u64) {
+    let val = std.rt.rt_c_arg(c_val)
     if !std.os.linux() || val == 0u64 { return () };
     let tbl: u64 = std.rt.atomic_load_at<u64>(
         std.rt.root_at(std.rt.ROOT_SIGNALS_TABLE),

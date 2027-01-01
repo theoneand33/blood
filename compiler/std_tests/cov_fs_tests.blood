@@ -39,7 +39,7 @@ test "stat_of leaves the time words at zero while setting mode and size" {
 }
 
 test "stat_mtime reads the seconds and nanoseconds at this target's offsets" {
-    let words: [i64; 18] = [0; 18]
+    let words: [i64; 19] = [0; 19]
     if std.os.linux() {
         words[11] = 1700000000
         words[12] = 123456789

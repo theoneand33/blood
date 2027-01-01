@@ -877,7 +877,7 @@ priv fn env_starts(p: u64, prefix: str) -> bool {
 priv fn env_has_prefix(env: u64, prefix: str) -> bool {
     if env == 0u64 { false } else {
         loop (i: u64 = 0u64) {
-            let entry: u64 = rt_load_u64(env, i << 3u64);
+            let entry: u64 = rt_load_ptr_at(env, i);
             if entry == 0u64 { break false }
             else if env_starts(entry, prefix) { break true }
             else { continue(i + 1u64) }
@@ -1069,8 +1069,8 @@ priv fn pool_env_scan_cstr(p: u64, st: PoolEnvScan, mode: EnvCase) -> PoolEnvSca
 fn pool_env_limit(env: u64) -> u64 {
     if env == 0u64 { return 0u64 }
     let mode: EnvCase = if std.os.target_os() == 2u8 { EnvCase.WinKey } else { EnvCase.Exact };
-    let st: PoolEnvScan = loop (off: u64 = 0u64, cur: PoolEnvScan = PoolEnvScan.Match { idx: 0u64 }) {
-        let p: u64 = rt_load_u64(env, off);
+    let st: PoolEnvScan = loop (at: u64 = 0u64, cur: PoolEnvScan = PoolEnvScan.Match { idx: 0u64 }) {
+        let p: u64 = rt_load_ptr_at(env, at);
         if p == 0u64 {
             break cur
         } else {
@@ -1078,7 +1078,7 @@ fn pool_env_limit(env: u64) -> u64 {
             if ns is PoolEnvScan.Done { .. } {
                 break ns
             } else {
-                continue(off + 8u64, ns)
+                continue(at + 1u64, ns)
             }
         }
     };
@@ -1416,7 +1416,7 @@ priv fn env_is(p: u64, want: str) -> bool { env_is_case(p, want, EnvCase.Exact) 
 priv fn env_has_case(env: u64, want: str, mode: EnvCase) -> bool {
     if env == 0u64 { false } else {
         loop (i: u64 = 0u64) {
-            let entry: u64 = rt_load_u64(env, i << 3u64);
+            let entry: u64 = rt_load_ptr_at(env, i);
             if entry == 0u64 { break false }
             else if env_is_case(entry, want, mode) { break true }
             else { continue(i + 1u64) }
@@ -3854,10 +3854,10 @@ priv fn prof_claim_emit() -> bool {
 priv fn prof_env_u64(env: u64, key: str, max_val: u64) -> (u8, u64) {
     if env == 0u64 { return (0u8, 0u64) }
     let klen: u64 = key.len();
-    loop (off: u64 = 0u64) {
-        let p: u64 = rt_load_u64(env, off);
+    loop (at: u64 = 0u64) {
+        let p: u64 = rt_load_ptr_at(env, at);
         if p == 0u64 { break (0u8, 0u64) }
-        if !env_prefix_case(p, key, EnvCase.Exact) { continue(off + 8u64) }
+        if !env_prefix_case(p, key, EnvCase.Exact) { continue(at + 1u64) }
         break loop (i: u64 = klen, n: u64 = 0u64, digits: u64 = 0u64) {
             let c: u8 = rt_load_u8(p, i);
             if c == 0u8 {

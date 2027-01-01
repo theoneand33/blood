@@ -579,7 +579,7 @@ priv fn te_has_peer_tty_ops(st: u64, me: u64) -> bool {
 /// `aarch64-apple-darwin` (via `fstat`) write the 144-byte 64-bit-inode `struct stat`
 /// (`st_dev` i32 @ 0, `st_mode` u16 @ 4, `st_ino` u64 @ 8, `st_rdev` i32 @ 24).
 @overflow(wrap)
-priv fn te_decode_stat_id(target_os: u8, arch: u32, words: [i64; 18]) -> TeFdStatId {
+priv fn te_decode_stat_id(target_os: u8, arch: u32, words: [i64]) -> TeFdStatId {
     let w0: u64 = words[0].to_u64()
     if target_os == 1u8 {
         if arch == TE_ARCH_X86_64 || arch == TE_ARCH_AARCH64 {
@@ -619,9 +619,9 @@ priv fn te_capture_fd_stat_id(fd: i32) -> TeFdStatId needs { TermExitSigSys, Ter
     if state == 0u64 { return te_empty_fd_id() }
     let arch: u32 = te_ld_u32(state, TE_OFF_CPU_ARCH, std.sync.Ordering.Relaxed)
     if arch == TE_ARCH_UNKNOWN { return te_empty_fd_id() }
-    let st = std.sys.CStat { words: [0; 18] }
+    let st = std.sys.CStat { words: [0; 19] }
     if TermExitAuxSys.fstat(fd, mut st) != 0i32 { return te_empty_fd_id() }
-    let id: TeFdStatId = te_decode_stat_id(tos, arch, st.words)
+    let id: TeFdStatId = te_decode_stat_id(tos, arch, st.words[0..18])
     if id.ok == 0u32 { return id }
     let has_ptyno: u32 = 0u32
     let ptyno: u32 = 0u32

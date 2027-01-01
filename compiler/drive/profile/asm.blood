@@ -482,6 +482,7 @@ pub fn prof_asm_mca_cpu_for(triple: str, is_host: bool, detected_cpu: str, cpu_o
             else { "x86-64-v3" }
         }
         .Wasm32 => "generic",
+        .Armv7 => "cortex-a8",
     }
 }
 

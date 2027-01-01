@@ -90,6 +90,7 @@ pub fn linux_futex_nr(arch: std.os.CpuArch) -> i64 {
     match arch {
         std.os.CpuArch.Aarch64 => 98i64,
         std.os.CpuArch.X86_64 => 202i64,
+        std.os.CpuArch.Armv7 => 240i64,
     }
 }
 
@@ -109,6 +110,8 @@ pub fn linux_futex_nr_from_word(word: u64) -> Option<i64> {
         Option<i64>.Some(98i64)
     } else if word == 1u64 {
         Option<i64>.Some(202i64)
+    } else if word == 3u64 {
+        Option<i64>.Some(240i64)
     } else {
         Option<i64>.None
     }
@@ -401,7 +404,12 @@ priv fn native_wait_once(addr: u64, expected: u32, chunk_ns: u64) -> WaitOutcome
         };
         let sec: i64 = (chunk_ns / 1_000_000_000u64).to_i64();
         let nsec: i64 = (chunk_ns % 1_000_000_000u64).to_i64();
-        let ts: std.os.Timespec = std.os.Timespec { sec, nsec };
+        // 32-bit ARM's `SYS_futex` reads two 32-bit words, which both fit `Timespec.sec`.
+        let ts: std.os.Timespec = if rt_ptr32() {
+            std.os.Timespec { sec: sec | (nsec << 32i64), nsec: 0i64 }
+        } else {
+            std.os.Timespec { sec, nsec }
+        }
         let rc: i64 = provide { WaitSys } {
             WaitSys.futex_wait(nr, addr, FUTEX_WAIT_PRIVATE, expected, mut ts, 0u64, 0u32)
         };
