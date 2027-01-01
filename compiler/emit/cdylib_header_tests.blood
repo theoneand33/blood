@@ -4491,3 +4491,22 @@ test "cdylib_header: abi.c WrapRule.AllTargets equals union across TARGET_PROFIL
         assert any_simd == abi.c.transparent_simd_needs_struct(sz, .AllTargets)
     }
 }
+
+test "render_rust_facade_build_rs emits target-appropriate static and dylib link directives" {
+    let win_st = render_rust_facade_build_rs("\\\\?\\C:\\out\\picklib.lib", .StaticLib, "x86_64-pc-windows-msvc")
+    assert win_st.contains("cargo:rustc-link-lib=static=picklib")
+    assert win_st.contains("cargo:rustc-link-lib=synchronization")
+    assert win_st.contains("cargo:rustc-link-lib=bcrypt")
+    assert !win_st.contains("\\\\?\\")
+
+    let win_dy = render_rust_facade_build_rs("C:/out/picklib.dll", .CDylib, "x86_64-pc-windows-msvc")
+    assert win_dy.contains("cargo:rustc-link-lib=dylib=picklib")
+    assert !win_dy.contains("synchronization")
+
+    let lx_st = render_rust_facade_build_rs("/tmp/out/libpicklib.a", .StaticLib, "x86_64-unknown-linux-gnu")
+    assert lx_st.contains("cargo:rustc-link-lib=static=picklib")
+    assert lx_st.contains("cargo:rustc-link-lib=pthread")
+
+    let mac_dy = render_rust_facade_build_rs("/tmp/out/libpicklib.dylib", .CDylib, "aarch64-apple-darwin")
+    assert mac_dy.contains("cargo:rustc-link-lib=dylib=picklib")
+}
