@@ -170,6 +170,11 @@ priv fn linux_addrinfo_layout(ptr_24: u64) -> std.sys.AddrInfoLayout {
     if ptr_24 == 0 { std.sys.addrinfo_layout_for_os(.MacOs) } else { std.sys.addrinfo_layout_for_os(.Linux) }
 }
 
+/// musl's `struct addrinfo` where pointers are 4 bytes.
+priv fn ptr32_addrinfo_layout() -> std.sys.AddrInfoLayout {
+    std.sys.AddrInfoLayout { size: 32, addr_off: 20, canonname_off: 24, next_off: 28, ..std.sys.addrinfo_layout_for_os(.Linux) }
+}
+
 /// Default layout for this OS tag ([[std.sys.addrinfo_layout_for_os]]). On `.Linux`, this uses
 /// glibc/musl offsets (`ai_addr` at 24, `ai_canonname` at 32); Android's Bionic swaps those two
 /// pointers (`ai_canonname` at 24, `ai_addr` at 32), so Linux-tagged callers parsing raw
@@ -283,7 +288,7 @@ priv fn collect_addrinfo(head_addr: u64, layout: std.sys.AddrInfoLayout) -> Vec<
         } else {
             std.rt.dns_read_u32_le(cur, layout.addrlen_off).to_u64()
         }
-        let sa: u64 = std.rt.dns_read_u64(cur, layout.addr_off)
+        let sa: u64 = std.rt.dns_read_ptr(cur, layout.addr_off)
         if sa != 0u64 {
             if family == std.os.AF_INET && addrlen >= std.sys.SOCKADDR_IN_LEN.to_u64() {
                 let ip4: [u8; 4] = std.rt.dns_read_ipv4(sa, std.sys.SIN_ADDR_OFF)
@@ -293,7 +298,7 @@ priv fn collect_addrinfo(head_addr: u64, layout: std.sys.AddrInfoLayout) -> Vec<
                 push_unique_addr(mut out, move std.sys.format_ipv6(ip6))
             }
         }
-        cur = std.rt.dns_read_u64(cur, layout.next_off)
+        cur = std.rt.dns_read_ptr(cur, layout.next_off)
     }
     out
 }
@@ -382,7 +387,9 @@ pub layer std.sys.Dns.Live: std.sys.Dns {
         defer {
             provide { std.sys.DnsSys } { std.sys.DnsSys.freeaddrinfo(head) }
         }
-        let layout = if std.os.linux() {
+        let layout = if std.rt.rt_ptr32() {
+            ptr32_addrinfo_layout()
+        } else if std.os.linux() {
             linux_addrinfo_layout(std.rt.dns_read_u64(head.raw(), 24))
         } else {
             std.sys.addrinfo_layout()
@@ -528,6 +535,12 @@ pub fn dns_read_u32_le(base: u64, off: u64) -> u32 {
 @overflow(trap)
 pub fn dns_read_u64(base: u64, off: u64) -> u64 {
     dns_load_u64(base, off)
+}
+
+/// Reads a C pointer, 4 or 8 bytes wide, at `base + off` from a C-owned struct.
+@overflow(trap)
+pub fn dns_read_ptr(base: u64, off: u64) -> u64 {
+    if rt_ptr32() { dns_read_u32_le(base, off).to_u64() } else { dns_read_u64(base, off) }
 }
 
 /// Copies 4 IPv4 address bytes from `sa + off` (`sockaddr_in.sin_addr`).

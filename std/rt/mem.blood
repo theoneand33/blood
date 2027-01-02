@@ -1121,7 +1121,7 @@ priv fn rt_load_u64(base: u64, off: u64) -> u64 = @intrinsic("rt_load_u64");
 
 /// Whether the build target's pointers are 4 bytes; folds to a constant.
 @overflow(trap)
-priv fn rt_ptr32() -> bool { std.mem.size_of<Box<u8>>() == 4u64 }
+pub fn rt_ptr32() -> bool { std.mem.size_of<Box<u8>>() == 4u64 }
 
 /// A `void *` argument C passed to a `u64` parameter: 32-bit C sets only the low word.
 @overflow(trap)

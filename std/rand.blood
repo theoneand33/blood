@@ -180,6 +180,28 @@ pub shareable extern service std.os.RandomSys {
     fn getentropy(mut buf: [u8]) -> i32 fails { std.os.Errno } = "getentropy";
 }
 
+/// Fills `raw`, at most 256 bytes, from the kernel: `getentropy`, or `/dev/urandom` on a Linux before
+/// 3.17, which has no system call for it.
+pub fn std.rand.posix_entropy(mut raw: [u8]) needs { std.os.RandomSys } fails { std.os.Errno } requires raw.len <= 256 {
+    let missing = try {
+        let _ = std.os.RandomSys.getentropy(mut raw)?
+        false
+    } catch {
+        std.os.Errno { code } => if std.os.linux() && code == std.os.ENOSYS { true } else { fail std.os.Errno { code } }
+    }
+    if !missing { return }
+    provide { std.os.Libc } {
+        let fd = std.os.open_bytes("/dev/urandom", std.os.O_RDONLY | std.os.O_CLOEXEC, 0)?
+        defer std.os.close_quiet(move fd)
+        let (at, n): (u64, u64) = (0, raw.len)
+        while at < n {
+            let got = fd.read(mut raw[at..n])?
+            if got == 0 { fail std.os.Errno { code: std.os.EIO } }
+            at += got
+        }
+    }
+}
+
 /// The most `getentropy` fills in one call. Private to `namespace std;`: callers use `std.sys.Random`.
 priv const RAND_MAX_ENTROPY: u64 = 256;
 
@@ -212,7 +234,7 @@ priv fn rand_entropy_into(n: u64, mut out: Vec<u8>) needs { std.os.RandomSys } f
     } else {
         let raw = [0u8; 256]
         defer std.mem.volatile_zero(mut raw[0..n])
-        std.os.RandomSys.getentropy(mut raw[0..n])?
+        std.rand.posix_entropy(mut raw[0..n])?
         out.push_bytes(raw[0..n])
     }
 }

@@ -21,6 +21,9 @@ priv const FFI_CSTR_STAMP_MAGIC: u64 = 0x5374_416D_7043_5374u64;
 priv const FFI_CSTR_HINT_AT: u64 = 0x3B20_0000_0000u64;
 priv const FFI_CSTR_RESERVE_16G: u64 = 17179869184u64;
 priv const FFI_CSTR_RESERVE_1G: u64 = 1073741824u64;
+/// For 4-byte pointers, whose whole address space is 2 to 4 GiB: the smallest region whose owner
+/// table has the `FFI_CSTR_POOL_MIN_OWNER_SLOTS` that reusing slots needs.
+priv const FFI_CSTR_RESERVE_256M: u64 = 268435456u64;
 priv const FFI_CSTR_MIN_SLOT_SHIFT: u64 = 14u64;
 priv const FFI_CSTR_MAX_SLOT_SHIFT: u64 = 24u64;
 
@@ -124,9 +127,11 @@ priv fn ffi_cstr_ensure_region() -> (u64, u64, u64) {
                     std.rt.wake_all_u32(state_at)
                     break (0u64, 0u64, 0u64)
                 }
-                let m0: u64 = ffi_cstr_try_map(FFI_CSTR_HINT_AT, FFI_CSTR_RESERVE_16G)
-                let m1: u64 = if m0 != 0u64 && m0 != std.rt.MAP_FAILED { m0 } else { ffi_cstr_try_map(0u64, FFI_CSTR_RESERVE_16G) }
-                let (mapped, csize): (u64, u64) = if m1 != 0u64 && m1 != std.rt.MAP_FAILED {
+                let m0: u64 = if rt_ptr32() { 0u64 } else { ffi_cstr_try_map(FFI_CSTR_HINT_AT, FFI_CSTR_RESERVE_16G) }
+                let m1: u64 = if rt_ptr32() || (m0 != 0u64 && m0 != std.rt.MAP_FAILED) { m0 } else { ffi_cstr_try_map(0u64, FFI_CSTR_RESERVE_16G) }
+                let (mapped, csize): (u64, u64) = if rt_ptr32() {
+                    (ffi_cstr_try_map(0u64, FFI_CSTR_RESERVE_256M), FFI_CSTR_RESERVE_256M)
+                } else if m1 != 0u64 && m1 != std.rt.MAP_FAILED {
                     (m1, FFI_CSTR_RESERVE_16G)
                 } else {
                     (ffi_cstr_try_map(0u64, FFI_CSTR_RESERVE_1G), FFI_CSTR_RESERVE_1G)
